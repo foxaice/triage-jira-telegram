@@ -50,7 +50,7 @@ object FinalFormatParser {
 
     private fun parseSubtaskHeader(header: String): SubtaskSpec {
         // [Тип] Название | @исполнитель | разраб: @dev | тестер: @qa | приоритет: High/Medium/Low | X SP
-        val type = Regex("^\[(.+?)]").find(header)?.groupValues?.get(1)?.trim()
+        val type = Regex("""^\[(.+?)]""").find(header)?.groupValues?.get(1)?.trim()
         val withoutType = if (type != null) header.substringAfter("]").trim() else header
         val parts = withoutType.split("|").map { it.trim() }.toMutableList()
 

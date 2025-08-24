@@ -34,6 +34,6 @@ class GeminiClient(private val apiKey: String) : LlmClient {
         val cfg = GenerateContentConfig.builder().systemInstruction(system).build()
         val response: GenerateContentResponse =
             client.models.generateContent(model, input, cfg)
-        return response.text().orElse("").ifBlank { input }
+        return (response.text() ?: "").ifBlank { input }
     }
 }

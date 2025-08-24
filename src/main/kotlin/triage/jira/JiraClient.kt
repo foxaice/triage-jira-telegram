@@ -1,6 +1,7 @@
 package triage.jira
 
 import io.ktor.client.*
+import io.ktor.client.call.body
 import io.ktor.client.engine.apache.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.plugins.logging.*
@@ -41,8 +42,7 @@ class JiraClient(private val config: Config) {
             "issuetype" to mapOf("name" to "Story"),
             "description" to spec.description,
             config.storyPointsFieldId to spec.storyPoints,
-            "priority" to mapOf("name" to spec.priority),
-            "labels" to listOf(config.sourceLabel, config.sourceChannelLabel)
+            "priority" to mapOf("name" to spec.priority)
         )
         // Epic Link custom field
         fields[config.epicLinkFieldId] = spec.epicKey
@@ -59,7 +59,7 @@ class JiraClient(private val config: Config) {
                 contentType(ContentType.Application.Json)
             }
             setBody(payload)
-        }.body()
+        }.body<IssueCreateResponse>()
 
         return resp
     }
@@ -71,13 +71,6 @@ class JiraClient(private val config: Config) {
             "issuetype" to mapOf("name" to "Sub-task"),
             "parent" to mapOf("key" to parentKey),
             "priority" to mapOf("name" to spec.priority),
-            "labels" to buildList {
-                add(config.sourceLabel)
-                add(config.sourceChannelLabel)
-                add(spec.typeLabel())
-                spec.developer?.removePrefix("@")?.let { add("dev_${it}") }
-                spec.tester?.removePrefix("@")?.let { add("qa_${it}") }
-            },
             "description" to spec.composeDescription()
         )
         // SP on sub-task (if your scheme allows)
@@ -92,13 +85,17 @@ class JiraClient(private val config: Config) {
             return IssueCreateResponse(key = "DRY-RUN-124", id = "0")
         }
 
+        if (true){
+            throw RuntimeException("Dry run aborted")
+        }
+
         val resp: IssueCreateResponse = http.post("${config.jiraBaseUrl}/rest/api/2/issue") {
             headers {
                 append(HttpHeaders.Authorization, authHeader())
                 contentType(ContentType.Application.Json)
             }
             setBody(payload)
-        }.body()
+        }.body<IssueCreateResponse>()
 
         return resp
     }

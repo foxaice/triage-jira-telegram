@@ -8,13 +8,21 @@ import triage.telegram.TelegramBotRunner
 
 fun main(args: Array<String>) {
     val parser = ArgParser("triage")
-    val mode by parser.option(ArgType.Choice(listOf("telegram","file")), shortName = "m", fullName = "mode", description = "telegram|file")
+    val mode by parser.option(ArgType.String, shortName = "m", fullName = "mode", description = "telegram|file")
         .required()
     val input by parser.option(ArgType.String, shortName = "i", fullName = "input", description = "Path to input file (for --mode=file)")
-    val llm by parser.option(ArgType.Choice(listOf("gemini","deepseek")), fullName = "llm", description = "LLM provider").default("gemini")
+    val llm by parser.option(ArgType.String, fullName = "llm", description = "LLM provider (gemini|deepseek)").default("gemini")
     val projectKey by parser.option(ArgType.String, fullName = "project-key", description = "Jira project key fallback")
     val dryRun by parser.option(ArgType.Boolean, fullName = "dry-run", description = "Do not call Jira").default(false)
     parser.parse(args)
+
+    // Валидация значений
+    if (mode !in listOf("telegram", "file")) {
+        error("Invalid mode: $mode. Must be 'telegram' or 'file'")
+    }
+    if (llm !in listOf("gemini", "deepseek")) {
+        error("Invalid llm: $llm. Must be 'gemini' or 'deepseek'")
+    }
 
     val config = Config.fromEnv(llmPreferred = llm, projectKeyFallback = projectKey, dryRun = dryRun)
 

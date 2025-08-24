@@ -1,6 +1,7 @@
 package triage.llm
 
 import io.ktor.client.*
+import io.ktor.client.call.body
 import io.ktor.client.engine.apache.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.plugins.logging.*
@@ -50,7 +51,7 @@ class DeepseekClient(private val apiKey: String) : LlmClient {
             contentType(ContentType.Application.Json)
             headers { append(HttpHeaders.Authorization, "Bearer $apiKey") }
             setBody(req)
-        }.body()
+        }.body<ChatResp>()
         return resp.choices.firstOrNull()?.message?.content ?: input
     }
 }

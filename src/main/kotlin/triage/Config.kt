@@ -1,5 +1,7 @@
 package triage
 
+import io.github.cdimascio.dotenv.dotenv
+
 data class Config(
     val jiraBaseUrl: String,
     val jiraUsername: String,
@@ -10,12 +12,16 @@ data class Config(
     val deepseekApiKey: String?,
     val epicLinkFieldId: String,
     val storyPointsFieldId: String,
-    val sourceLabel: String,
     val sourceChannelLabel: String,
     val projectKeyFallback: String?,
     val dryRun: Boolean
 ) {
     companion object {
+        private val dotenv = dotenv {
+            ignoreIfMalformed = true
+            ignoreIfMissing = true
+        }
+
         fun fromEnv(llmPreferred: String, projectKeyFallback: String?, dryRun: Boolean): Config {
             val jiraBase = env("JIRA_BASE_URL")
             val jiraUser = env("JIRA_USERNAME")
@@ -47,7 +53,6 @@ data class Config(
                 deepseekApiKey = deepseekKey,
                 epicLinkFieldId = epicField,
                 storyPointsFieldId = spField,
-                sourceLabel = sourceLabel,
                 sourceChannelLabel = channelLabel,
                 projectKeyFallback = projectKeyFallback,
                 dryRun = dryRun
@@ -55,9 +60,9 @@ data class Config(
         }
 
         private fun env(name: String, default: String? = null): String {
-            val v = System.getenv(name) ?: default
+            val v = dotenv[name] ?: System.getenv(name) ?: default
             require(!v.isNullOrBlank()) { "Missing env var: $name" }
-            return v!!
+            return v
         }
     }
 }

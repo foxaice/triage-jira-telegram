@@ -5,12 +5,13 @@ import triage.Config
 import com.github.kotlintelegrambot.Bot
 import com.github.kotlintelegrambot.dispatch
 import com.github.kotlintelegrambot.dispatcher.command
-import com.github.kotlintelegrambot.dispatcher.documents
+import com.github.kotlintelegrambot.dispatcher.document
 import com.github.kotlintelegrambot.dispatcher.text
 import com.github.kotlintelegrambot.entities.ChatId
 import com.github.kotlintelegrambot.entities.ParseMode
-import com.github.kotlintelegrambot.logging.LogLevel
+import com.github.kotlintelegrambot.logging.LogLevel as TelegramLogLevel
 import io.ktor.client.*
+import io.ktor.client.call.body
 import io.ktor.client.engine.apache.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.plugins.logging.*
@@ -27,7 +28,7 @@ class TelegramBotRunner(private val config: Config) {
 
     private val http = HttpClient(Apache) {
         install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
-        install(Logging) { level = LogLevel.INFO }
+        install(Logging) { level = io.ktor.client.plugins.logging.LogLevel.INFO }
     }
 
     @Serializable
@@ -37,28 +38,28 @@ class TelegramBotRunner(private val config: Config) {
 
     fun run() {
         val token = config.telegramToken ?: error("TELEGRAM_BOT_TOKEN not set")
-        val bot = Bot.Builder()
-            .token(token)
-            .logLevel(LogLevel.Network.Body)
-            .build()
+        val bot = Bot.Builder().apply {
+            this.token = token
+            this.logLevel = TelegramLogLevel.Network.Body
+            dispatch {
+                command("start") {
+                    bot.sendMessage(chatId = ChatId.fromId(message.chat.id), text = welcomeText(), parseMode = ParseMode.MARKDOWN)
+                }
+                command("ping") {
+                    bot.sendMessage(chatId = ChatId.fromId(message.chat.id), text = "pong")
+                }
+                // Also accept plain text for convenience
+                text {
+                    handleSpec(bot, message.chat.id, text)
+                }
+                document {
+                    val fileId = message.document?.fileId ?: error("No document found")
+                    val text = kotlinx.coroutines.runBlocking { downloadTextFile(token, fileId) }
+                    handleSpec(bot, message.chat.id, text)
+                }
+            }
+        }.build()
 
-        bot.dispatch {
-            command("start") {
-                bot.sendMessage(chatId = ChatId.fromId(message.chat.id), text = welcomeText(), parseMode = ParseMode.MARKDOWN)
-            }
-            command("ping") {
-                bot.sendMessage(chatId = ChatId.fromId(message.chat.id), text = "pong")
-            }
-            // Also accept plain text for convenience
-            text {
-                handleSpec(bot, message.chat.id, text)
-            }
-            documents {
-                val fileId = media.document.fileId
-                val text = kotlinx.coroutines.runBlocking { downloadTextFile(token, fileId) }
-                handleSpec(bot, message.chat.id, text)
-            }
-        }
         bot.startPolling()
     }
 
@@ -67,10 +68,10 @@ class TelegramBotRunner(private val config: Config) {
 """.trimIndent()
 
     private fun mdEscape(s: String) = s
-        .replace("_", "\_")
-        .replace("*", "\*")
-        .replace("[", "\[")
-        .replace("`", "\`")
+        .replace("_", "\\_")
+        .replace("*", "\\*")
+        .replace("[", "\\[")
+        .replace("`", "\\`")
 
     private fun renderResult(r: Agent.Result): String {
         val storyUrl = "${config.jiraBaseUrl}/browse/${r.storyKey}"
@@ -99,10 +100,10 @@ class TelegramBotRunner(private val config: Config) {
 
     private suspend fun downloadTextFile(token: String, fileId: String): String {
         val getFileUrl = "https://api.telegram.org/bot${token}/getFile?file_id=${fileId}"
-        val meta: GetFileResp = http.get(getFileUrl).body()
+        val meta: GetFileResp = http.get(getFileUrl).body<GetFileResp>()
         val path = meta.result?.file_path ?: error("Не удалось получить file_path для файла")
         val fileUrl = "https://api.telegram.org/file/bot${token}/${path}"
-        val bytes: ByteArray = http.get(fileUrl).bodyAsChannel().toByteArray()
+        val bytes: ByteArray = http.get(fileUrl).body<ByteArray>()
         return bytes.toString(Charsets.UTF_8)
     }
 }

@@ -5,7 +5,6 @@ import triage.llm.DeepseekClient
 import triage.llm.GeminiClient
 import triage.llm.LlmClient
 import triage.model.StorySpec
-import triage.parser.FinalFormatParser
 
 class Agent(private val config: Config) {
     private val llm: LlmClient? = when (config.llmProvider) {
@@ -14,8 +13,7 @@ class Agent(private val config: Config) {
     }
 
     suspend fun process(rawText: String, projectKeyFallback: String?): Result {
-        val normalized = tryNormalize(rawText)
-        val spec = FinalFormatParser.parse(normalized)
+        val spec = tryParseWithLlm(rawText) ?: throw IllegalArgumentException("LLM is not configured and cannot parse the input")
         val jira = JiraClient(config)
 
         val story = jira.createStory(spec, projectKeyFallback)
@@ -31,12 +29,11 @@ class Agent(private val config: Config) {
         )
     }
 
-    private suspend fun tryNormalize(input: String): String {
-        return if (llm == null) input else try {
-            llm.normalizeToFinalFormat(input)
+    private suspend fun tryParseWithLlm(input: String): StorySpec? {
+        return if (llm == null) null else try {
+            llm.parseToStorySpec(input)
         } catch (e: Exception) {
-            // Fallback to input to avoid blocking the flow
-            input
+            throw IllegalArgumentException("Failed to parse input with LLM: ${e.message}", e)
         }
     }
 

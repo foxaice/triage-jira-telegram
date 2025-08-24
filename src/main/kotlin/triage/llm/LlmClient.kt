@@ -1,9 +1,11 @@
 package triage.llm
 
+import triage.model.StorySpec
+
 interface LlmClient {
     /**
-     * Normalize arbitrary text about a feature into the strict Final Format (RU).
-     * The model must output only the normalized spec.
+     * Parse and validate arbitrary text about a feature into StorySpec.
+     * The model must validate the format and return a properly structured StorySpec.
      */
-    suspend fun normalizeToFinalFormat(input: String): String
+    suspend fun parseToStorySpec(input: String): StorySpec
 }

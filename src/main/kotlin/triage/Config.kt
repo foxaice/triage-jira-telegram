@@ -12,7 +12,6 @@ data class Config(
     val deepseekApiKey: String?,
     val epicLinkFieldId: String,
     val storyPointsFieldId: String,
-    val sourceChannelLabel: String,
     val projectKeyFallback: String?,
     val dryRun: Boolean
 ) {
@@ -29,13 +28,11 @@ data class Config(
 
             val epicField = env("EPIC_LINK_FIELD_ID", "customfield_10014")
             val spField = env("STORY_POINTS_FIELD_ID", "customfield_10002")
-            val sourceLabel = env("SOURCE_LABEL", "triage-bot")
-            val channelLabel = env("SOURCE_CHANNEL_LABEL", "telegram")
 
-            val tg = System.getenv("TELEGRAM_BOT_TOKEN")
+            val tg = env("TELEGRAM_BOT_TOKEN")
 
-            val googleKey = System.getenv("GOOGLE_API_KEY")
-            val deepseekKey = System.getenv("DEEPSEEK_API_KEY")
+            val googleKey = env("GOOGLE_API_KEY")
+            val deepseekKey = env("DEEPSEEK_API_KEY")
 
             val provider = when (llmPreferred.lowercase()) {
                 "gemini" -> LlmProvider.Gemini
@@ -53,7 +50,6 @@ data class Config(
                 deepseekApiKey = deepseekKey,
                 epicLinkFieldId = epicField,
                 storyPointsFieldId = spField,
-                sourceChannelLabel = channelLabel,
                 projectKeyFallback = projectKeyFallback,
                 dryRun = dryRun
             )

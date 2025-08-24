@@ -7,6 +7,7 @@ import com.google.genai.types.GenerateContentResponse
 import com.google.genai.types.Part
 import kotlinx.serialization.json.Json
 import triage.model.StorySpec
+import triage.parser.extractJsonFromMarkdown
 
 class GeminiClient(private val apiKey: String) : LlmClient {
     private val client: Client = Client.builder().apiKey(apiKey).build()
@@ -54,17 +55,10 @@ class GeminiClient(private val apiKey: String) : LlmClient {
         println("jsonText: $jsonText")
 
         return try {
-            val cleanJson = extractJsonFromMarkdown(jsonText)
+            val cleanJson = jsonText.extractJsonFromMarkdown()
             json.decodeFromString<StorySpec>(cleanJson)
         } catch (e: Exception) {
             throw IllegalArgumentException("Failed to parse response as StorySpec: ${e.message}", e)
         }
-    }
-
-    private fun extractJsonFromMarkdown(text: String): String {
-        // Удаляем markdown разметку для JSON блока
-        val jsonBlockRegex = "```json\\s*([\\s\\S]*?)\\s*```".toRegex()
-        val match = jsonBlockRegex.find(text)
-        return match?.groupValues?.get(1)?.trim() ?: text.trim()
     }
 }

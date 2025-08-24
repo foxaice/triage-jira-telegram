@@ -10,11 +10,13 @@ import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import triage.Config
 import triage.model.StorySpec
 import triage.model.SubtaskSpec
 import triage.model.SubtaskType
-import java.util.*
+import triage.parser.toJsonElement
+import triage.parser.toJsonMap
 
 class JiraClient(private val config: Config) {
     private val http = HttpClient(Apache) {
@@ -23,10 +25,11 @@ class JiraClient(private val config: Config) {
     }
 
     private fun authHeader(): String {
-        val raw = "${config.jiraUsername}:${config.jiraApiToken}"
-        val encoded = Base64.getEncoder().encodeToString(raw.toByteArray())
-        return "Basic $encoded"
+        return "Bearer ${config.jiraApiToken}"
     }
+
+    @Serializable
+    data class IssueCreateRequest(val fields: Map<String, JsonElement>)
 
     @Serializable
     data class IssueCreateResponse(val key: String, val id: String)
@@ -39,15 +42,14 @@ class JiraClient(private val config: Config) {
             "summary" to spec.title,
             "issuetype" to mapOf("name" to "Story"),
             "description" to spec.description,
-            config.storyPointsFieldId to spec.storyPoints,
             "priority" to mapOf("name" to spec.priority)
         )
         // Epic Link custom field
         fields[config.epicLinkFieldId] = spec.epicKey
 
-        val payload = spec
+        val payload = IssueCreateRequest(fields.toJsonMap())
         if (config.dryRun) {
-            println("DRY-RUN Story payload: " + payload)
+            println("DRY-RUN Story payload: " + payload.fields.toJsonElement())
             return IssueCreateResponse(key = "DRY-RUN-123", id = "0")
         }
 
@@ -56,7 +58,7 @@ class JiraClient(private val config: Config) {
                 append(HttpHeaders.Authorization, authHeader())
                 contentType(ContentType.Application.Json)
             }
-            setBody(payload)
+            setBody(("fields" to payload.fields).toJsonElement())
         }.body<IssueCreateResponse>()
 
         return resp
@@ -79,14 +81,10 @@ class JiraClient(private val config: Config) {
             fields["assignee"] = mapOf("name" to assignee.removePrefix("@"))
         }
 
-        val payload = spec
+        val payload = IssueCreateRequest(fields.toJsonMap())
         if (config.dryRun) {
-            println("DRY-RUN Sub-task payload: " + payload)
+            println("DRY-RUN Sub-task payload: " + payload.fields.toJsonElement())
             return IssueCreateResponse(key = "DRY-RUN-124", id = "0")
-        }
-
-        if (true){
-            throw RuntimeException("Dry run aborted")
         }
 
         val resp: IssueCreateResponse = http.post("${config.jiraBaseUrl}/rest/api/2/issue") {
@@ -94,7 +92,7 @@ class JiraClient(private val config: Config) {
                 append(HttpHeaders.Authorization, authHeader())
                 contentType(ContentType.Application.Json)
             }
-            setBody(payload)
+            setBody(("fields" to payload.fields).toJsonElement())
         }.body<IssueCreateResponse>()
 
         return resp

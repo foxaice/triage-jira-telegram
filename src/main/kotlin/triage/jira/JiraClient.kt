@@ -35,6 +35,11 @@ class JiraClient(private val config: Config) {
     suspend fun createStory(spec: StorySpec, projectKeyFallback: String?): IssueCreateResponse {
         val projectKey = projectKeyFallback ?: spec.epicKey.substringBefore("-") // heuristic fallback
 
+        fun String.secret() = this.toSecret(projectKey)
+
+        println("[INFO] Создание Story: '${spec.title}' в проекте '${projectKey.secret()}'")
+        println("[INFO] Epic: ${spec.epicKey.secret()}, Priority: ${spec.priority}")
+
         val fields = mutableMapOf<String, Any?>(
             "project" to mapOf("key" to projectKey),
             "summary" to spec.title,
@@ -51,6 +56,7 @@ class JiraClient(private val config: Config) {
             return IssueCreateResponse(key = "DRY-RUN-123", id = "0")
         }
 
+        println("[INFO] Отправка запроса на создание Story...")
         val httpResponse = http.post("${config.jiraBaseUrl}/rest/api/2/issue") {
             headers {
                 append(HttpHeaders.Authorization, authHeader())
@@ -59,14 +65,25 @@ class JiraClient(private val config: Config) {
             setBody(("fields" to payload.fields).toJsonElement())
         }
         if (httpResponse.status == HttpStatusCode.Created) {
-            return httpResponse.body<IssueCreateResponse>()
+            val body = httpResponse.body<IssueCreateResponse>()
+
+            println("[SUCCESS] Story создана успешно: ${body.key.secret()}")
+            return body
         } else {
-            println("request content: $fields")
-            throw RuntimeException(httpResponse.body<String>())
+            val message = httpResponse.body<String>()
+            println("[ERROR] Ошибка при создании Story: $message")
+            println("[ERROR] Request content: $fields")
+            throw RuntimeException(message)
         }
     }
 
     suspend fun createSubtask(parentKey: String, spec: SubtaskSpec): IssueCreateResponse {
+        val projectKey = parentKey.substringBefore("-")
+        fun String.secret() = this.toSecret(projectKey)
+
+        println("[INFO] Создание подзадачи: '${spec.titleWithType()}' для родительской задачи '${parentKey.secret()}'")
+        println("[INFO] Тип: ${spec.type}, Приоритет: ${spec.priority ?: "не указан"}")
+
         val fields = mutableMapOf<String, Any?>(
             "project" to mapOf("key" to parentKey.substringBefore("-")),
             "summary" to spec.titleWithType(),
@@ -105,6 +122,7 @@ class JiraClient(private val config: Config) {
             return IssueCreateResponse(key = "DRY-RUN-124", id = "0")
         }
 
+        println("[INFO] Отправка запроса на создание подзадачи...")
         val httpResponse = http.post("${config.jiraBaseUrl}/rest/api/2/issue") {
             headers {
                 append(HttpHeaders.Authorization, authHeader())
@@ -114,10 +132,14 @@ class JiraClient(private val config: Config) {
         }
 
         if (httpResponse.status == HttpStatusCode.Created) {
-            return httpResponse.body<IssueCreateResponse>()
+            val body = httpResponse.body<IssueCreateResponse>()
+            println("[SUCCESS] Подзадача создана успешно: ${body.key.secret()}")
+            return body
         } else {
-            println("request content: $fields")
-            throw RuntimeException(httpResponse.body<String>())
+            val message = httpResponse.body<String>()
+            println("[ERROR] Ошибка при создании подзадачи: $message")
+            println("[ERROR] Request content: $fields")
+            throw RuntimeException(message)
         }
     }
 
@@ -137,5 +159,9 @@ class JiraClient(private val config: Config) {
         SubtaskType.ANDROID -> config.androidIssueTypeId
         SubtaskType.IOS -> config.iOSIssueTypeId
         SubtaskType.SUB_TASK -> config.subTaskIssueTypeId
+    }
+
+    private fun String.toSecret(projectKey: String): String {
+        return this.replace(projectKey, "****")
     }
 }

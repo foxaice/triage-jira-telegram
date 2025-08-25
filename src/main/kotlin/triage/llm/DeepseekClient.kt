@@ -28,9 +28,6 @@ class DeepseekClient(private val apiKey: String) : LlmClient {
     private val json = Json { ignoreUnknownKeys = true }
 
     @Serializable
-    data class ChatReq(val model: String = "deepseek-chat", val messages: List<Message>)
-
-    @Serializable
     data class Message(val role: String, val content: String)
 
     @Serializable

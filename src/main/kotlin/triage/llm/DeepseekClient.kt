@@ -37,6 +37,8 @@ class DeepseekClient(private val apiKey: String) : LlmClient {
     data class Choice(val message: Message? = null)
 
     override suspend fun parseToStorySpec(input: String): StorySpec {
+        println("[INFO] Начинаем парсинг текста в StorySpec с помощью DeepSeek API")
+
         val sys = """
 Вы - парсер спецификаций. Извлеките данные из текста в финальном формате и выведите только валидный JSON в следующем формате:
 
@@ -79,17 +81,22 @@ class DeepseekClient(private val apiKey: String) : LlmClient {
             )
         ).toJsonMap()
 
+        println("[INFO] Отправка запроса к DeepSeek API: $baseUrl/chat/completions")
+
         val resp: ChatResp = http.post("$baseUrl/chat/completions") {
             contentType(ContentType.Application.Json)
             headers { append(HttpHeaders.Authorization, "Bearer $apiKey") }
             setBody(req)
         }.body<ChatResp>()
 
+        println("[INFO] Получен ответ от DeepSeek API")
+
         val jsonText = resp.choices.firstOrNull()?.message?.content ?: ""
 
         return try {
             json.decodeFromString<StorySpec>(jsonText.extractJsonFromMarkdown())
         } catch (e: Exception) {
+            println("[ERROR] Ошибка при обращении к DeepSeek API: ${e.message}")
             throw IllegalArgumentException("Failed to parse response as StorySpec: ${e.message}", e)
         }
     }

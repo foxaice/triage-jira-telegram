@@ -19,9 +19,9 @@ class DeepseekClient(private val apiKey: String) : LlmClient {
         install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
         install(Logging) { level = LogLevel.INFO }
         engine {
-            connectTimeout = 60_000
-            socketTimeout = 60_000
-            connectionRequestTimeout = 60_000
+            connectTimeout = 260_000
+            socketTimeout = 260_000
+            connectionRequestTimeout = 260_000
         }
     }
     private val baseUrl = "https://api.deepseek.com"
@@ -53,8 +53,8 @@ class DeepseekClient(private val apiKey: String) : LlmClient {
       "type": "ANDROID|IOS|SUB_TASK|QA_AUTO", 
       "title": "название подзадачи",
       "assignee": "исполнитель без @" (может быть null),
-      "developer": "разработчик без @" (может быть null),
-      "tester": "тестер без @" (может быть null), 
+      "dev": "разработчик без @" (может быть null),
+      "qa": "тестер без @" (может быть null), 
       "priority": "High|Medium|Low" (может быть null),
       "storyPoints": число (может быть null),
       "description": "описание" (может быть null)
@@ -69,6 +69,7 @@ class DeepseekClient(private val apiKey: String) : LlmClient {
 
         val req = mapOf<String, Any?>(
             "model" to "deepseek-chat",
+            "temperature" to 0.3,
             "messages" to listOf(
                 mapOf(
                     "role" to "system",

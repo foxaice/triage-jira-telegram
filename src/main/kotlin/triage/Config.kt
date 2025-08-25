@@ -1,6 +1,7 @@
 package triage
 
 import io.github.cdimascio.dotenv.dotenv
+import kotlin.String
 
 data class Config(
     val jiraBaseUrl: String,
@@ -12,6 +13,11 @@ data class Config(
     val deepseekApiKey: String?,
     val epicLinkFieldId: String,
     val storyPointsFieldId: String,
+    val qaFieldId: String,
+    val developerFieldId: String,
+    val androidIssueTypeId: Long,
+    val iOSIssueTypeId: Long,
+    val subTaskIssueTypeId: Long,
     val projectKeyFallback: String?,
     val dryRun: Boolean
 ) {
@@ -26,8 +32,14 @@ data class Config(
             val jiraUser = env("JIRA_USERNAME")
             val jiraToken = env("JIRA_API_TOKEN")
 
-            val epicField = env("EPIC_LINK_FIELD_ID", "customfield_10014")
-            val spField = env("STORY_POINTS_FIELD_ID", "customfield_10002")
+            val epicField = env("EPIC_LINK_FIELD_ID", "")
+            val spField = env("STORY_POINTS_FIELD_ID", "")
+            val devField = env("DEVELOPER_LINK_FIELD_ID", "")
+            val qaField = env("QA_LINK_FIELD_ID", "")
+
+            val androidIssueTypeId = env("ANDROID_ISSUE_TYPE_ID", "").toLong()
+            val iOSIssueTypeId = env("IOS_ISSUE_TYPE_ID", "").toLong()
+            val subTaskIssueTypeId = env("SUB_TASK_ISSUE_TYPE_ID", "").toLong()
 
             val tg = env("TELEGRAM_BOT_TOKEN")
 
@@ -50,6 +62,11 @@ data class Config(
                 deepseekApiKey = deepseekKey,
                 epicLinkFieldId = epicField,
                 storyPointsFieldId = spField,
+                qaFieldId = qaField,
+                developerFieldId = devField,
+                androidIssueTypeId = androidIssueTypeId,
+                iOSIssueTypeId = iOSIssueTypeId,
+                subTaskIssueTypeId = subTaskIssueTypeId,
                 projectKeyFallback = projectKeyFallback,
                 dryRun = dryRun
             )

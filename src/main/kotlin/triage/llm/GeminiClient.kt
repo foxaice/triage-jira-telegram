@@ -33,8 +33,8 @@ class GeminiClient(private val apiKey: String) : LlmClient {
       "type": "ANDROID|IOS|SUB_TASK|QA_AUTO", 
       "title": "название подзадачи",
       "assignee": "исполнитель без @" (может быть null),
-      "developer": "разработчик без @" (может быть null),
-      "tester": "тестер без @" (может быть null), 
+      "dev": "разработчик без @" (может быть null),
+      "qa": "тестер без @" (может быть null), 
       "priority": "High|Medium|Low" (может быть null),
       "storyPoints": число (может быть null),
       "description": "описание" (может быть null)

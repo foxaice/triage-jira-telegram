@@ -4,7 +4,6 @@ import io.ktor.client.*
 import io.ktor.client.call.*
 import io.ktor.client.engine.apache.*
 import io.ktor.client.plugins.contentnegotiation.*
-import io.ktor.client.plugins.logging.*
 import io.ktor.client.request.*
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
@@ -21,7 +20,6 @@ import triage.parser.toJsonMap
 class JiraClient(private val config: Config) {
     private val http = HttpClient(Apache) {
         install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
-        install(Logging) { level = LogLevel.INFO }
     }
 
     private fun authHeader(): String {
@@ -53,32 +51,52 @@ class JiraClient(private val config: Config) {
             return IssueCreateResponse(key = "DRY-RUN-123", id = "0")
         }
 
-        val resp: IssueCreateResponse = http.post("${config.jiraBaseUrl}/rest/api/2/issue") {
+        val httpResponse = http.post("${config.jiraBaseUrl}/rest/api/2/issue") {
             headers {
                 append(HttpHeaders.Authorization, authHeader())
                 contentType(ContentType.Application.Json)
             }
             setBody(("fields" to payload.fields).toJsonElement())
-        }.body<IssueCreateResponse>()
-
-        return resp
+        }
+        if (httpResponse.status == HttpStatusCode.Created) {
+            return httpResponse.body<IssueCreateResponse>()
+        } else {
+            println("request content: $fields")
+            throw RuntimeException(httpResponse.body<String>())
+        }
     }
 
     suspend fun createSubtask(parentKey: String, spec: SubtaskSpec): IssueCreateResponse {
         val fields = mutableMapOf<String, Any?>(
             "project" to mapOf("key" to parentKey.substringBefore("-")),
             "summary" to spec.titleWithType(),
-            "issuetype" to mapOf("name" to "Sub-task"),
+            "issuetype" to mapOf("id" to spec.issueTypeId()),
             "parent" to mapOf("key" to parentKey),
-            "priority" to mapOf("name" to spec.priority),
-            "description" to spec.composeDescription()
+            "description" to (spec.description ?: "")
         )
-        // SP on sub-task (if your scheme allows)
-        fields[config.storyPointsFieldId] = spec.storyPoints
 
-        // Assign
+        spec.typeLabel()?.let { label ->
+            fields["labels"] = listOf(label)
+        }
+
+        spec.priority?.let { priority ->
+            fields["priority"] = mapOf("name" to priority)
+        }
+
+        spec.storyPoints?.let { sp ->
+            fields[config.storyPointsFieldId] = sp
+        }
+
         spec.assignee?.let { assignee ->
             fields["assignee"] = mapOf("name" to assignee.removePrefix("@"))
+        }
+
+        spec.dev?.let { developer ->
+            fields[config.developerFieldId] = mapOf("name" to developer.removePrefix("@"))
+        }
+
+        spec.qa?.let { qa ->
+            fields[config.qaFieldId] = mapOf("name" to qa.removePrefix("@"))
         }
 
         val payload = IssueCreateRequest(fields.toJsonMap())
@@ -87,38 +105,37 @@ class JiraClient(private val config: Config) {
             return IssueCreateResponse(key = "DRY-RUN-124", id = "0")
         }
 
-        val resp: IssueCreateResponse = http.post("${config.jiraBaseUrl}/rest/api/2/issue") {
+        val httpResponse = http.post("${config.jiraBaseUrl}/rest/api/2/issue") {
             headers {
                 append(HttpHeaders.Authorization, authHeader())
                 contentType(ContentType.Application.Json)
             }
             setBody(("fields" to payload.fields).toJsonElement())
-        }.body<IssueCreateResponse>()
+        }
 
-        return resp
+        if (httpResponse.status == HttpStatusCode.Created) {
+            return httpResponse.body<IssueCreateResponse>()
+        } else {
+            println("request content: $fields")
+            throw RuntimeException(httpResponse.body<String>())
+        }
     }
 
-    private fun SubtaskSpec.typeLabel(): String = when (type) {
-        SubtaskType.ANDROID -> "android"
-        SubtaskType.IOS -> "ios"
-        SubtaskType.QA_AUTO -> "qa-auto"
-        SubtaskType.SUB_TASK -> "sub-task"
+    private fun SubtaskSpec.typeLabel(): String? = when (type) {
+        SubtaskType.ANDROID -> "Android"
+        SubtaskType.IOS -> "iOS"
+        SubtaskType.SUB_TASK -> null
     }
 
     private fun SubtaskSpec.titleWithType(): String = when (type) {
         SubtaskType.ANDROID -> "[Android] $title"
         SubtaskType.IOS -> "[iOS] $title"
-        SubtaskType.QA_AUTO -> "[QA Auto] $title"
         SubtaskType.SUB_TASK -> title
     }
 
-    private fun SubtaskSpec.composeDescription(): String {
-        val sb = StringBuilder()
-        description?.let { sb.appendLine(it) }
-        sb.appendLine()
-        developer?.let { sb.appendLine("Developer: $it") }
-        tester?.let { sb.appendLine("Tester: $it") }
-        assignee?.let { sb.appendLine("Assignee: $it") }
-        return sb.toString().trim()
+    private fun SubtaskSpec.issueTypeId(): Long = when (type) {
+        SubtaskType.ANDROID -> config.androidIssueTypeId
+        SubtaskType.IOS -> config.iOSIssueTypeId
+        SubtaskType.SUB_TASK -> config.subTaskIssueTypeId
     }
 }
